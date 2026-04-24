@@ -59,7 +59,10 @@ void REPL(){
             Value val = expr -> eval(global_env);
             if (val -> v_type == V_TERMINATE)
                 break;
-            val -> show(std :: cout); // value print
+            // Suppress implicit void results unless explicitly (void)
+            if (val->v_type != V_VOID || isExplicitVoidCall(expr)) {
+                val -> show(std :: cout);
+            }
         }
         catch (const RuntimeError &RE){
             // std :: cout << RE.message();

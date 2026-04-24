@@ -16,6 +16,7 @@
 #include <vector>
 #include <map>
 #include <climits>
+#include <cstdio>
 
 extern std::map<std::string, ExprType> primitives;
 extern std::map<std::string, ExprType> reserved_words;
@@ -57,7 +58,10 @@ Value Binary::eval(Assoc &e) { // evaluation of two-operators primitive
 }
 
 Value Variadic::eval(Assoc &e) { // evaluation of multi-operator primitive
-    // TODO: TO COMPLETE THE VARIADIC CLASS
+    std::vector<Value> args;
+    args.reserve(rands.size());
+    for (auto &ex : rands) args.push_back(ex->eval(e));
+    return evalRator(args);
 }
 
 Value Var::eval(Assoc &e) { // evaluation of variable
@@ -93,10 +97,10 @@ Value Var::eval(Assoc &e) { // evaluation of variable
             };
 
             auto it = primitive_map.find(primitives[x]);
-            //TOD0:to PASS THE parameters correctly;
-            //COMPLETE THE CODE WITH THE HINT IN IF SENTENCE WITH CORRECT RETURN VALUE
             if (it != primitive_map.end()) {
-                //TODO
+                // Return a procedure closure for the primitive
+                const auto &proto = it->second;
+                return ProcedureV(proto.second, proto.first, e);
             }
       }
     }
@@ -104,22 +108,84 @@ Value Var::eval(Assoc &e) { // evaluation of variable
 }
 
 Value Plus::evalRator(const Value &rand1, const Value &rand2) { // +
-    //TODO: To complete the addition logic
+    if (rand1->v_type == V_INT && rand2->v_type == V_INT) {
+        int a = dynamic_cast<Integer*>(rand1.get())->n;
+        int b = dynamic_cast<Integer*>(rand2.get())->n;
+        return IntegerV(a + b);
+    }
+    if ((rand1->v_type == V_INT || rand1->v_type == V_RATIONAL) && (rand2->v_type == V_INT || rand2->v_type == V_RATIONAL)) {
+        // Convert both to rational and add
+        int n1, d1, n2, d2;
+        if (rand1->v_type == V_INT) { n1 = dynamic_cast<Integer*>(rand1.get())->n; d1 = 1; }
+        else { auto r = dynamic_cast<Rational*>(rand1.get()); n1 = r->numerator; d1 = r->denominator; }
+        if (rand2->v_type == V_INT) { n2 = dynamic_cast<Integer*>(rand2.get())->n; d2 = 1; }
+        else { auto r = dynamic_cast<Rational*>(rand2.get()); n2 = r->numerator; d2 = r->denominator; }
+        int num = n1 * d2 + n2 * d1;
+        int den = d1 * d2;
+        return RationalV(num, den);
+    }
     throw(RuntimeError("Wrong typename"));
 }
 
 Value Minus::evalRator(const Value &rand1, const Value &rand2) { // -
-    //TODO: To complete the substraction logic
+    if (rand1->v_type == V_INT && rand2->v_type == V_INT) {
+        int a = dynamic_cast<Integer*>(rand1.get())->n;
+        int b = dynamic_cast<Integer*>(rand2.get())->n;
+        return IntegerV(a - b);
+    }
+    if ((rand1->v_type == V_INT || rand1->v_type == V_RATIONAL) && (rand2->v_type == V_INT || rand2->v_type == V_RATIONAL)) {
+        int n1, d1, n2, d2;
+        if (rand1->v_type == V_INT) { n1 = dynamic_cast<Integer*>(rand1.get())->n; d1 = 1; }
+        else { auto r = dynamic_cast<Rational*>(rand1.get()); n1 = r->numerator; d1 = r->denominator; }
+        if (rand2->v_type == V_INT) { n2 = dynamic_cast<Integer*>(rand2.get())->n; d2 = 1; }
+        else { auto r = dynamic_cast<Rational*>(rand2.get()); n2 = r->numerator; d2 = r->denominator; }
+        int num = n1 * d2 - n2 * d1;
+        int den = d1 * d2;
+        return RationalV(num, den);
+    }
     throw(RuntimeError("Wrong typename"));
 }
 
 Value Mult::evalRator(const Value &rand1, const Value &rand2) { // *
-    //TODO: To complete the Multiplication logic
+    if (rand1->v_type == V_INT && rand2->v_type == V_INT) {
+        int a = dynamic_cast<Integer*>(rand1.get())->n;
+        int b = dynamic_cast<Integer*>(rand2.get())->n;
+        return IntegerV(a * b);
+    }
+    if ((rand1->v_type == V_INT || rand1->v_type == V_RATIONAL) && (rand2->v_type == V_INT || rand2->v_type == V_RATIONAL)) {
+        int n1, d1, n2, d2;
+        if (rand1->v_type == V_INT) { n1 = dynamic_cast<Integer*>(rand1.get())->n; d1 = 1; }
+        else { auto r = dynamic_cast<Rational*>(rand1.get()); n1 = r->numerator; d1 = r->denominator; }
+        if (rand2->v_type == V_INT) { n2 = dynamic_cast<Integer*>(rand2.get())->n; d2 = 1; }
+        else { auto r = dynamic_cast<Rational*>(rand2.get()); n2 = r->numerator; d2 = r->denominator; }
+        int num = n1 * n2;
+        int den = d1 * d2;
+        return RationalV(num, den);
+    }
     throw(RuntimeError("Wrong typename"));
 }
 
 Value Div::evalRator(const Value &rand1, const Value &rand2) { // /
-    //TODO: To complete the dicision logic
+    // Division by zero checked by RationalV (den=0)
+    if (rand1->v_type == V_INT && rand2->v_type == V_INT) {
+        int a = dynamic_cast<Integer*>(rand1.get())->n;
+        int b = dynamic_cast<Integer*>(rand2.get())->n;
+        if (b == 0) throw(RuntimeError("Division by zero"));
+        // If divisible, return int; else rational
+        if (a % b == 0) return IntegerV(a / b);
+        return RationalV(a, b);
+    }
+    if ((rand1->v_type == V_INT || rand1->v_type == V_RATIONAL) && (rand2->v_type == V_INT || rand2->v_type == V_RATIONAL)) {
+        int n1, d1, n2, d2;
+        if (rand1->v_type == V_INT) { n1 = dynamic_cast<Integer*>(rand1.get())->n; d1 = 1; }
+        else { auto r = dynamic_cast<Rational*>(rand1.get()); n1 = r->numerator; d1 = r->denominator; }
+        if (rand2->v_type == V_INT) { n2 = dynamic_cast<Integer*>(rand2.get())->n; d2 = 1; }
+        else { auto r = dynamic_cast<Rational*>(rand2.get()); n2 = r->numerator; d2 = r->denominator; }
+        if (n2 == 0) throw(RuntimeError("Division by zero"));
+        int num = n1 * d2;
+        int den = d1 * n2;
+        return RationalV(num, den);
+    }
     throw(RuntimeError("Wrong typename"));
 }
 
@@ -136,19 +202,39 @@ Value Modulo::evalRator(const Value &rand1, const Value &rand2) { // modulo
 }
 
 Value PlusVar::evalRator(const std::vector<Value> &args) { // + with multiple args
-    //TODO: To complete the addition logic
+    if (args.empty()) return IntegerV(0);
+    Value acc = args[0];
+    for (size_t i = 1; i < args.size(); ++i) acc = Plus(nullptr, nullptr).evalRator(acc, args[i]);
+    return acc;
 }
 
 Value MinusVar::evalRator(const std::vector<Value> &args) { // - with multiple args
-    //TODO: To complete the substraction logic
+    if (args.empty()) throw(RuntimeError("Wrong number of arguments for -"));
+    if (args.size() == 1) {
+        // Unary negation: 0 - x
+        return Minus(nullptr, nullptr).evalRator(IntegerV(0), args[0]);
+    }
+    Value acc = args[0];
+    for (size_t i = 1; i < args.size(); ++i) acc = Minus(nullptr, nullptr).evalRator(acc, args[i]);
+    return acc;
 }
 
 Value MultVar::evalRator(const std::vector<Value> &args) { // * with multiple args
-    //TODO: To complete the multiplication logic
+    if (args.empty()) return IntegerV(1);
+    Value acc = args[0];
+    for (size_t i = 1; i < args.size(); ++i) acc = Mult(nullptr, nullptr).evalRator(acc, args[i]);
+    return acc;
 }
 
 Value DivVar::evalRator(const std::vector<Value> &args) { // / with multiple args
-    //TODO: To complete the divisor logic
+    if (args.empty()) throw(RuntimeError("Wrong number of arguments for /"));
+    if (args.size() == 1) {
+        // reciprocal: 1 / x
+        return Div(nullptr, nullptr).evalRator(IntegerV(1), args[0]);
+    }
+    Value acc = args[0];
+    for (size_t i = 1; i < args.size(); ++i) acc = Div(nullptr, nullptr).evalRator(acc, args[i]);
+    return acc;
 }
 
 Value Expt::evalRator(const Value &rand1, const Value &rand2) { // expt
@@ -220,76 +306,101 @@ int compareNumericValues(const Value &v1, const Value &v2) {
 }
 
 Value Less::evalRator(const Value &rand1, const Value &rand2) { // <
-    //TODO: To complete the less logic
-    throw(RuntimeError("Wrong typename"));
+    int cmp = compareNumericValues(rand1, rand2);
+    return BooleanV(cmp < 0);
 }
 
 Value LessEq::evalRator(const Value &rand1, const Value &rand2) { // <=
-    //TODO: To complete the lesseq logic
-    throw(RuntimeError("Wrong typename"));
+    int cmp = compareNumericValues(rand1, rand2);
+    return BooleanV(cmp <= 0);
 }
 
 Value Equal::evalRator(const Value &rand1, const Value &rand2) { // =
-    //TODO: To complete the equal logic
-    throw(RuntimeError("Wrong typename"));
+    int cmp = compareNumericValues(rand1, rand2);
+    return BooleanV(cmp == 0);
 }
 
 Value GreaterEq::evalRator(const Value &rand1, const Value &rand2) { // >=
-    //TODO: To complete the greatereq logic
-    throw(RuntimeError("Wrong typename"));
+    int cmp = compareNumericValues(rand1, rand2);
+    return BooleanV(cmp >= 0);
 }
 
 Value Greater::evalRator(const Value &rand1, const Value &rand2) { // >
-    //TODO: To complete the greater logic
-    throw(RuntimeError("Wrong typename"));
+    int cmp = compareNumericValues(rand1, rand2);
+    return BooleanV(cmp > 0);
 }
 
 Value LessVar::evalRator(const std::vector<Value> &args) { // < with multiple args
-    //TODO: To complete the less logic
+    if (args.size() < 2) return BooleanV(true);
+    for (size_t i = 1; i < args.size(); ++i) if (!(compareNumericValues(args[i-1], args[i]) < 0)) return BooleanV(false);
+    return BooleanV(true);
 }
 
 Value LessEqVar::evalRator(const std::vector<Value> &args) { // <= with multiple args
-    //TODO: To complete the lesseq logic
+    if (args.size() < 2) return BooleanV(true);
+    for (size_t i = 1; i < args.size(); ++i) if (!(compareNumericValues(args[i-1], args[i]) <= 0)) return BooleanV(false);
+    return BooleanV(true);
 }
 
 Value EqualVar::evalRator(const std::vector<Value> &args) { // = with multiple args
-    //TODO: To complete the equal logic
+    if (args.size() < 2) return BooleanV(true);
+    for (size_t i = 1; i < args.size(); ++i) if (!(compareNumericValues(args[i-1], args[i]) == 0)) return BooleanV(false);
+    return BooleanV(true);
 }
 
 Value GreaterEqVar::evalRator(const std::vector<Value> &args) { // >= with multiple args
-    //TODO: To complete the greatereq logic
+    if (args.size() < 2) return BooleanV(true);
+    for (size_t i = 1; i < args.size(); ++i) if (!(compareNumericValues(args[i-1], args[i]) >= 0)) return BooleanV(false);
+    return BooleanV(true);
 }
 
 Value GreaterVar::evalRator(const std::vector<Value> &args) { // > with multiple args
-    //TODO: To complete the greater logic
+    if (args.size() < 2) return BooleanV(true);
+    for (size_t i = 1; i < args.size(); ++i) if (!(compareNumericValues(args[i-1], args[i]) > 0)) return BooleanV(false);
+    return BooleanV(true);
 }
 
 Value Cons::evalRator(const Value &rand1, const Value &rand2) { // cons
-    //TODO: To complete the cons logic
+    return PairV(rand1, rand2);
 }
 
 Value ListFunc::evalRator(const std::vector<Value> &args) { // list function
-    //TODO: To complete the list logic
+    Value lst = NullV();
+    for (int i = (int)args.size() - 1; i >= 0; --i) lst = PairV(args[i], lst);
+    return lst;
 }
 
 Value IsList::evalRator(const Value &rand) { // list?
-    //TODO: To complete the list? logic
+    // Proper list if ends with Null
+    Value cur = rand;
+    while (cur.get() != nullptr && cur->v_type == V_PAIR) {
+        cur = dynamic_cast<Pair*>(cur.get())->cdr;
+    }
+    return BooleanV(cur->v_type == V_NULL);
 }
 
 Value Car::evalRator(const Value &rand) { // car
-    //TODO: To complete the car logic
+    if (rand->v_type != V_PAIR) throw RuntimeError("car expects pair");
+    return dynamic_cast<Pair*>(rand.get())->car;
 }
 
 Value Cdr::evalRator(const Value &rand) { // cdr
-    //TODO: To complete the cdr logic
+    if (rand->v_type != V_PAIR) throw RuntimeError("cdr expects pair");
+    return dynamic_cast<Pair*>(rand.get())->cdr;
 }
 
 Value SetCar::evalRator(const Value &rand1, const Value &rand2) { // set-car!
-    //TODO: To complete the set-car! logic
+    if (rand1->v_type != V_PAIR) throw RuntimeError("set-car!: expects pair");
+    Pair* p = dynamic_cast<Pair*>(rand1.get());
+    p->car = rand2;
+    return VoidV();
 }
 
 Value SetCdr::evalRator(const Value &rand1, const Value &rand2) { // set-cdr!
-   //TODO: To complete the set-cdr! logic
+   if (rand1->v_type != V_PAIR) throw RuntimeError("set-cdr!: expects pair");
+   Pair* p = dynamic_cast<Pair*>(rand1.get());
+   p->cdr = rand2;
+   return VoidV();
 }
 
 Value IsEq::evalRator(const Value &rand1, const Value &rand2) { // eq?
@@ -343,70 +454,149 @@ Value IsString::evalRator(const Value &rand) { // string?
 }
 
 Value Begin::eval(Assoc &e) {
-    //TODO: To complete the begin logic
+    Value last = VoidV();
+    for (auto &ex : es) last = ex->eval(e);
+    return last;
+}
+
+static Value quotedToValue(const Syntax &sx) {
+    if (auto num = dynamic_cast<Number*>(sx.get())) return IntegerV(num->n);
+    if (auto rat = dynamic_cast<RationalSyntax*>(sx.get())) return RationalV(rat->numerator, rat->denominator);
+    if (dynamic_cast<TrueSyntax*>(sx.get())) return BooleanV(true);
+    if (dynamic_cast<FalseSyntax*>(sx.get())) return BooleanV(false);
+    if (auto str = dynamic_cast<StringSyntax*>(sx.get())) return StringV(str->s);
+    if (auto sym = dynamic_cast<SymbolSyntax*>(sx.get())) return SymbolV(sym->s);
+    if (auto lst = dynamic_cast<List*>(sx.get())) {
+        int dot_index = -1;
+        for (int i = 0; i < (int)lst->stxs.size(); ++i) {
+            if (auto ss = dynamic_cast<SymbolSyntax*>(lst->stxs[i].get())) {
+                if (ss->s == ".") {
+                    if (dot_index != -1) throw RuntimeError("Multiple dots in quoted list");
+                    dot_index = i;
+                }
+            }
+        }
+        if (dot_index == -1) {
+            Value tail = NullV();
+            for (int i = (int)lst->stxs.size() - 1; i >= 0; --i) tail = PairV(quotedToValue(lst->stxs[i]), tail);
+            return tail;
+        } else {
+            if (dot_index <= 0 || dot_index != (int)lst->stxs.size() - 2) throw RuntimeError("Invalid dotted list");
+            Value tail = quotedToValue(lst->stxs.back());
+            for (int i = dot_index - 1; i >= 0; --i) tail = PairV(quotedToValue(lst->stxs[i]), tail);
+            return tail;
+        }
+    }
+    throw RuntimeError("Unsupported quote form");
 }
 
 Value Quote::eval(Assoc& e) {
-    //TODO: To complete the quote logic
+    return quotedToValue(s);
 }
 
 Value AndVar::eval(Assoc &e) { // and with short-circuit evaluation
-    //TODO: To complete the and logic
+    // Empty and -> #t
+    Value last = BooleanV(true);
+    for (auto &ex : rands) {
+        last = ex->eval(e);
+        if (last->v_type == V_BOOL && !dynamic_cast<Boolean*>(last.get())->b) return BooleanV(false);
+    }
+    return last;
 }
 
 Value OrVar::eval(Assoc &e) { // or with short-circuit evaluation
-    //TODO: To complete the or logic
+    // Empty or -> #f
+    Value last = BooleanV(false);
+    for (auto &ex : rands) {
+        last = ex->eval(e);
+        if (!(last->v_type == V_BOOL && dynamic_cast<Boolean*>(last.get())->b == false)) return last;
+    }
+    return last;
 }
 
 Value Not::evalRator(const Value &rand) { // not
-    //TODO: To complete the not logic
+    // Only #f is falsey
+    bool is_false = (rand->v_type == V_BOOL && dynamic_cast<Boolean*>(rand.get())->b == false);
+    return BooleanV(!is_false);
 }
 
 Value If::eval(Assoc &e) {
-    //TODO: To complete the if logic
+    Value pred = cond->eval(e);
+    bool is_true = !(pred->v_type == V_BOOL && dynamic_cast<Boolean*>(pred.get())->b == false);
+    if (is_true) return conseq->eval(e);
+    else return alter->eval(e);
 }
 
 Value Cond::eval(Assoc &env) {
-    //TODO: To complete the cond logic
+    for (auto &cl : clauses) {
+        if (cl.empty()) continue;
+        Value v = cl[0]->eval(env);
+        if (!(v->v_type == V_BOOL && dynamic_cast<Boolean*>(v.get())->b == false)) {
+            if (cl.size() == 1) return v; // single condition without clause
+            Value last = VoidV();
+            for (size_t i = 1; i < cl.size(); ++i) last = cl[i]->eval(env);
+            return last;
+        }
+    }
+    return VoidV();
 }
 
 Value Lambda::eval(Assoc &env) { 
-    //TODO: To complete the lambda logic
+    return ProcedureV(x, e, env);
 }
 
 Value Apply::eval(Assoc &e) {
-    if (rator->eval(e)->v_type != V_PROC) {throw RuntimeError("Attempt to apply a non-procedure");}
+    Value proc = rator->eval(e);
+    if (proc->v_type != V_PROC) {throw RuntimeError("Attempt to apply a non-procedure");}
 
-    //TODO: TO COMPLETE THE CLOSURE LOGIC
-    Procedure* clos_ptr = ;
+    Procedure* clos_ptr = dynamic_cast<Procedure*>(proc.get());
     
     //TODO: TO COMPLETE THE ARGUMENT PARSER LOGIC
     std::vector<Value> args;
-    if (auto varNode = dynamic_cast<Variadic*>(clos_ptr->e.get())) {
-        //TODO
+    for (auto &ex : rand) args.push_back(ex->eval(e));
+    // Debug disabled
+    // If the procedure body is a Variadic primitive wrapper, evaluate directly
+    if (dynamic_cast<Variadic*>(clos_ptr->e.get()) != nullptr && clos_ptr->parameters.empty()) {
+        return dynamic_cast<Variadic*>(clos_ptr->e.get())->evalRator(args);
     }
     if (args.size() != clos_ptr->parameters.size()) throw RuntimeError("Wrong number of arguments");
     
-    //TODO: TO COMPLETE THE PARAMETERS' ENVIRONMENT LOGIC
-    Assoc param_env = ;
+    // Bind parameters and evaluate body in extended environment
+    Assoc param_env = clos_ptr->env;
+    for (size_t i = 0; i < args.size(); ++i) param_env = extend(clos_ptr->parameters[i], args[i], param_env);
 
     return clos_ptr->e->eval(param_env);
 }
 
 Value Define::eval(Assoc &env) {
-    //TODO: To complete the define logic
+    // Disallow redefining primitives/reserved as per README for define
+    if (primitives.count(var) || reserved_words.count(var)) throw RuntimeError("Cannot define primitive or reserved");
+    Value v = e->eval(env);
+    env = extend(var, v, env);
+    return SymbolV(var);
 }
 
 Value Let::eval(Assoc &env) {
-    //TODO: To complete the let logic
+    Assoc new_env = env;
+    for (auto &p : bind) new_env = extend(p.first, p.second->eval(env), new_env);
+    return body->eval(new_env);
 }
 
 Value Letrec::eval(Assoc &env) {
-    //TODO: To complete the letrec logic
+    Assoc new_env = env;
+    // placeholders
+    for (auto &p : bind) new_env = extend(p.first, VoidV(), new_env);
+    // evaluate and modify
+    for (auto &p : bind) modify(p.first, p.second->eval(new_env), new_env);
+    return body->eval(new_env);
 }
 
 Value Set::eval(Assoc &env) {
-    //TODO: To complete the set logic
+    // find and modify existing binding in the chain
+    for (auto i = env; i.get() != nullptr; i = i->next) {
+        if (i->x == var) { i->v = e->eval(env); return VoidV(); }
+    }
+    throw RuntimeError("set!: undefined variable");
 }
 
 Value Display::evalRator(const Value &rand) { // display function
